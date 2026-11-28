@@ -640,10 +640,13 @@ private fun ProtectTool(session: DocumentSession) {
     var copy by remember { mutableStateOf(true) }
     var edit by remember { mutableStateOf(true) }
     var comment by remember { mutableStateOf(true) }
-    val problem = when {
-        pw.contains(',') -> stringResource(R.string.password_comma)
-        again.isNotEmpty() && again != pw -> stringResource(R.string.passwords_differ)
-        else -> null
+    var owner by remember { mutableStateOf("") }
+    val found = protectProblem(pw, again, owner)
+    val problem = when (found) {
+        ProtectProblem.Comma -> stringResource(R.string.password_comma)
+        ProtectProblem.Differ -> stringResource(R.string.passwords_differ)
+        ProtectProblem.Same -> stringResource(R.string.password_same)
+        null -> null
     }
     val ok = pw.isNotEmpty() && pw == again && problem == null
 
@@ -652,7 +655,7 @@ private fun ProtectTool(session: DocumentSession) {
             try {
                 model.busy = model.str(R.string.working)
                 val out = Files.newWorkFile(context)
-                session.engine { PdfSecurity.protect(it, out, ProtectOptions(pw, null, print, copy, edit, comment)) }
+                session.engine { PdfSecurity.protect(it, out, protectOptions(pw, owner, print, copy, edit, comment)) }
                 model.busy = null
                 val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
                 val saved = model.saveNewFile(out, "$base (${model.str(R.string.protected_name)}).pdf")
@@ -684,8 +687,8 @@ private fun ProtectTool(session: DocumentSession) {
     }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(pw, { pw = it }, stringResource(R.string.open_password), password = true, error = if (pw.contains(',')) problem else null)
-                Field(again, { again = it }, stringResource(R.string.confirm_password), password = true, error = if (!pw.contains(',')) problem else null)
+                Field(pw, { pw = it }, stringResource(R.string.open_password), password = true, error = if (found == ProtectProblem.Comma && pw.contains(',')) problem else null)
+                Field(again, { again = it }, stringResource(R.string.confirm_password), password = true, error = if (found == ProtectProblem.Differ) problem else null)
                 Hint(stringResource(R.string.protect_hint))
             }
             com.aamus.powerpdf.ui.SectionTitle(stringResource(R.string.restrictions))
@@ -697,6 +700,15 @@ private fun ProtectTool(session: DocumentSession) {
                 SwitchRow(stringResource(R.string.allow_edit), edit, { edit = it })
                 GroupDivider()
                 SwitchRow(stringResource(R.string.allow_comment), comment, { comment = it })
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ownerError = when (found) {
+                    ProtectProblem.Same -> problem
+                    ProtectProblem.Comma -> if (!pw.contains(',')) problem else null
+                    else -> null
+                }
+                Field(owner, { owner = it }, stringResource(R.string.permissions_password), password = true, error = ownerError)
+                if (ownerError == null) Hint(stringResource(R.string.permissions_password_hint))
             }
         }
     }

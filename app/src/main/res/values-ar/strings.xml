@@ -358,6 +358,9 @@
     <string name="password_empty">اكتب كلمة مرور.</string>
     <string name="protect_hint">يُشفَّر بمعيار AES-256. يحتاج كل من يفتح الملف المحفوظ إلى كلمة المرور هذه، ولا سبيل لاستعادتها إن نُسيت.</string>
     <string name="restrictions">ما يُسمح به للآخرين</string>
+    <string name="permissions_password">كلمة مرور الأذونات (اختيارية)</string>
+    <string name="permissions_password_hint">تلزم لتغيير القيود لاحقًا. إذا تُركت فارغة فلن يستطيع أحد ذلك.</string>
+    <string name="password_same">يجب أن تختلف كلمة مرور الأذونات عن كلمة مرور الفتح.</string>
     <string name="allow_print">الطباعة</string>
     <string name="allow_copy">نسخ النص</string>
     <string name="allow_edit">تعديل المستند</string>

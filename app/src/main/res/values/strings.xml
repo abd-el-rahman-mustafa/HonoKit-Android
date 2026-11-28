@@ -359,6 +359,9 @@
     <string name="password_empty">Type a password.</string>
     <string name="protect_hint">Encrypted with AES-256. Anyone opening the saved file needs this password. There is no way to recover it if it is forgotten.</string>
     <string name="restrictions">What others may do</string>
+    <string name="permissions_password">Permissions password (optional)</string>
+    <string name="permissions_password_hint">Needed to change the restrictions later. If left empty, nobody can.</string>
+    <string name="password_same">The permissions password must be different from the open password.</string>
     <string name="allow_print">Print</string>
     <string name="allow_copy">Copy text</string>
     <string name="allow_edit">Change the document</string>
