@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.aamus.powerpdf.data.CopyPlace
 import com.aamus.powerpdf.data.Files
 import com.aamus.powerpdf.data.RecentFile
+import com.aamus.powerpdf.data.SaveRefusal
 import com.aamus.powerpdf.data.SaveMode
 import com.aamus.powerpdf.doc.DocumentSession
 import com.aamus.powerpdf.doc.Sessions
@@ -694,11 +695,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun save(session: DocumentSession, forceCopy: Boolean = false, askWhere: Boolean = false, extra: String? = null, newPassword: String? = null): Boolean {
         val prefs = settings.value
         busy = str(R.string.saving)
+        var writing: SaveRefusal.Where? = null
         try {
             val written = session.writeOut(extra)
             session.checkWritten(written, newPassword ?: session.doc.password)
             val overwrite = !forceCopy && !askWhere && prefs.saveMode == SaveMode.Overwrite && session.source != null
             if (overwrite && session.canOverwrite) {
+                writing = SaveRefusal.Where.InPlace
                 withContext(Dispatchers.IO) { Files.writeTo(context, written, session.source!!) }
                 session.adoptSaved(written, password = newPassword ?: session.doc.password)
                 refreshRecent(session, session.source!!)
@@ -710,6 +713,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val target: Uri
             val place: String
             if (earlier != null && !askWhere && !forceCopy) {
+                writing = SaveRefusal.Where.InPlace
                 withContext(Dispatchers.IO) { Files.writeTo(context, written, earlier) }
                 target = earlier
                 place = session.savedCopyName ?: str(R.string.downloads_place)
@@ -719,6 +723,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     busy = null
                     val uri = createDocument(name) ?: return false
                     busy = str(R.string.saving)
+                    writing = SaveRefusal.Where.NewPlace
                     withContext(Dispatchers.IO) { Files.writeTo(context, written, uri) }
                     target = uri
                     place = withContext(Dispatchers.IO) { Files.displayName(context, uri) }
@@ -731,6 +736,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         busy = str(R.string.saving)
                     }
+                    writing = SaveRefusal.Where.NewPlace
                     target = withContext(Dispatchers.IO) { Files.saveToDownloads(context, written, name) }
                     val shown = withContext(Dispatchers.IO) { Files.displayName(context, target) }
                     place = "${str(R.string.downloads_place)} › $shown"
@@ -745,7 +751,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else say(str(R.string.saved_to, com.aamus.powerpdf.ui.bidi(place)), long = true)
             return true
         } catch (e: Throwable) {
-            say(if (e is PdfException && e.code == PdfException.Code.SaveCheck) errorText(e) else str(R.string.save_failed, e.message ?: e.javaClass.simpleName), long = true)
+            // The storage refused: the file and the changes are kept; say how to keep the work.
+            when (SaveRefusal.of(e, writing)) {
+                SaveRefusal.Kind.InPlace -> say(str(R.string.save_in_place_refused, session.name.value), action = str(R.string.save_as), long = true) {
+                    viewModelScope.launch { save(session, askWhere = true, extra = extra, newPassword = newPassword) }
+                }
+                SaveRefusal.Kind.NewPlace -> say(str(R.string.save_refused), action = str(R.string.save_as), long = true) {
+                    viewModelScope.launch { save(session, askWhere = true, extra = extra, newPassword = newPassword) }
+                }
+                null -> say(if (e is PdfException && e.code == PdfException.Code.SaveCheck) errorText(e) else str(R.string.save_failed, e.message ?: e.javaClass.simpleName), long = true)
+            }
             return false
         } finally {
             busy = null

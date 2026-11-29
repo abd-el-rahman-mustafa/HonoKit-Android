@@ -163,6 +163,8 @@
     <string name="saved">حُفظ</string>
     <string name="saved_over">حُفظ فوق الأصل</string>
     <string name="save_failed">تعذّر الحفظ: %1$s</string>
+    <string name="save_in_place_refused">تعذّر استبدال «%1$s». بقي الملف وتعديلاتك كما هي؛ احفظ نسخة بـ«حفظ باسم…».</string>
+    <string name="save_refused">تعذّر حفظ الملف هناك. بقيت تعديلاتك كما هي؛ اختر مكانًا آخر بـ«حفظ باسم…».</string>
     <string name="error_save_check">لم يُحفظ: النسخة المحفوظة كانت ستُفتح بـ%1$d من %2$d صفحة، فتُرك الملف كما كان.</string>
     <string name="cannot_overwrite">لا يسمح أندرويد لتطبيق HonoKit بتغيير الأصل هنا، فحُفظت نسخة.</string>
     <string name="downloads_place">التنزيلات › HonoKit</string>
