@@ -210,7 +210,7 @@ fun PdfDoc.addNote(pageIndex: Int, x: Float, y: Float, text: String, colour: Rgb
     a.rect = Rect(r[0], r[1], r[2], r[3])
     a.icon = "Comment"
     a.color = colour.toArray()
-    a.contents = text
+    if (text.isNotEmpty()) a.contents = text
     a.finish(author)
     true
 }
@@ -411,7 +411,8 @@ fun PdfDoc.recolourMark(pageIndex: Int, index: Int, box: Box, colour: Rgb) = wit
 fun PdfDoc.setMarkText(pageIndex: Int, index: Int, box: Box, text: String) = withPdfPage(pageIndex) { page ->
     val a = find(page, index, box)
     if (isDrawn(a) || isForeignFreeText(a)) return@withPdfPage reviseDrawn(page, a, text, null)
-    a.contents = text
+    // No text means no /Contents: some readers show a note mark for an empty one (Acrobat writes none).
+    if (text.isNotEmpty()) a.contents = text else a.getObject().delete("Contents")
     a.modificationDate = Date()
     a.update()
     redrawOwn(a, page)

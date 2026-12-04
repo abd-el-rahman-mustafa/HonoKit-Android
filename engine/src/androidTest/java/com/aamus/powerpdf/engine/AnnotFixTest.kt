@@ -500,4 +500,33 @@ class AnnotFixTest {
             doc.close()
         }
     }
+
+    /** A comment without text has no /Contents (some readers show a note mark for an empty one). */
+    @Test
+    fun commentWithoutTextHasNoContents() {
+        var doc = Fixtures.open(Fixtures.pdf(content = secretLine))
+        try {
+            val hasContents = { d: PdfDoc ->
+                val annots = d.pdf.findPage(0).get("Annots")
+                (0 until annots.size()).any { !annots.get(it).get("Contents").isNull }
+            }
+            assertTrue(doc.addTextMarkup(0, MarkKind.Highlight, listOf(Box(60f, 80f, 150f, 104f)), Rgb(1f, 1f, 0f), "Test"))
+            doc = Fixtures.reopen(doc)
+            assertFalse(hasContents(doc))
+            var mark = doc.marks(0).single()
+            doc.setMarkText(0, mark.index, mark.box, "Check this")
+            doc = Fixtures.reopen(doc)
+            assertEquals("Check this", doc.marks(0).single().text)
+            mark = doc.marks(0).single()
+            doc.setMarkText(0, mark.index, mark.box, "")
+            doc = Fixtures.reopen(doc)
+            assertFalse(hasContents(doc))
+            assertEquals("", doc.marks(0).single().text)
+            doc.addNote(0, 300f, 300f, "", Rgb(1f, 0.8f, 0f), "Test")
+            doc = Fixtures.reopen(doc)
+            assertFalse(hasContents(doc))
+        } finally {
+            doc.close()
+        }
+    }
 }
