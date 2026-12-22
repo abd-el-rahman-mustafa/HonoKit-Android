@@ -186,4 +186,12 @@ class UpdatesLogicTest {
         assertFalse("pdfuaid" in p)
         assertFalse("GTS_PDFXConformance" in p)
     }
+
+    @Test
+    fun aCombinedFilesPacketLeavesOutCharactersXmlDoesNotAllow() {
+        val title = "Press" + 1.toChar() + " run" + 0x0e.toChar() + " " + 0x0b.toChar() + "two" + 0xd800.toChar()
+        val p = Xmp.pdfxPacket("PDF/X-4", "", "", title)
+        assertTrue("Press run two<" in p)
+        assertFalse(p.any { (it < ' ' && it != '\n' && it != '\r' && it != '\t') || it.isSurrogate() })
+    }
 }

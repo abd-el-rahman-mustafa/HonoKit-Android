@@ -91,7 +91,10 @@ object Xmp {
         return ""
     }
 
-    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** Characters XML 1.0 does not allow (C0 controls but tab, LF and CR; U+FFFE/U+FFFF; lone surrogates). A title read from Info may hold them; one makes the whole packet unreadable. */
+    private val notXml = Regex("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\ufffe\\uffff]|[\\ud800-\\udbff](?![\\udc00-\\udfff])|(?<![\\ud800-\\udbff])[\\udc00-\\udfff]")
+
+    private fun escape(s: String) = s.replace(notXml, "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     /** A new XMP packet that claims PDF/X (and nothing else) for a combined document. */
     fun pdfxPacket(version: String, conformance: String, trapped: String, title: String): String {
