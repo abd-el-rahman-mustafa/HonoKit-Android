@@ -27,8 +27,8 @@ android {
         applicationId = "com.aamus.honokit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.10.31"
+        versionCode = 49
+        versionName = "0.10.32"
 
         // A rehearsal build reads updates from a feed on this PC instead of GitHub (docs/testing.md,
         // "Rehearsing an update"); every other build reads GitHub. Plain http is allowed only then:

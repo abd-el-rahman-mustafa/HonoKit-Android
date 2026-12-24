@@ -398,8 +398,12 @@ object TextLogic {
      * Arabic runs instead. Numbers join a neighbouring Latin word through spaces («PDF 2026»), but
      * separate numbers do not join each other («800 1234 567» stays three numbers, as displayed).
      * Characters without width (a ligature's second letter, vowel marks) stay with the one before.
+     *
+     * [asTyped], for text that is written again: a range after an Arabic letter is two numbers, as
+     * the bidi algorithm has it («12-15» typed there is shown «15-12»), so it is read back as typed
+     * and drawn as it stood. Search and copying read it as shown.
      */
-    fun logicalOrder(glyphs: List<Glyph>, rtlBase: Boolean): List<Glyph> {
+    fun logicalOrder(glyphs: List<Glyph>, rtlBase: Boolean, asTyped: Boolean = false): List<Glyph> {
         var hasR = false
         var hasLatin = false
         var hasOther = false
@@ -467,7 +471,7 @@ object TextLogic {
             if (t[i] != D.SEP) continue
             val prevNum = i > 0 && t[i - 1] == D.NUM
             val nextNum = i + 1 < t.size && t[i + 1] == D.NUM
-            if (prevNum && nextNum) t[i] = D.NUM
+            if (prevNum && nextNum && !(asTyped && rtlBase && partsNumbers(v, t, i) { dirOf(it) })) t[i] = D.NUM
         }
         val out = ArrayList<Glyph>(glyphs.size)
         val strong = if (rtlBase) D.L else D.R
@@ -537,6 +541,22 @@ object TextLogic {
         }
         return out
     }
+
+    /**
+     * Whether the sign at [i], between two digits of a line in reading order, parts them: a hyphen,
+     * plus or plus-minus beside an Arabic-Indic digit, or with an Arabic letter the nearest before it.
+     */
+    private fun partsNumbers(v: List<List<Glyph>>, t: List<D>, i: Int, dir: (String) -> D?): Boolean {
+        if (v[i].none { it.c in SIGNS }) return false
+        // Beside a Latin word, which was typed first cannot be told from the page: left as it is.
+        if ((i + 1 until v.size).firstOrNull { t[it] == D.R || t[it] == D.L }?.let { t[it] == D.L } == true) return false
+        fun arabicNumber(k: Int) = v[k].any { it.c.isNotEmpty() && Character.getDirectionality(it.c.codePointAt(0)) == Character.DIRECTIONALITY_ARABIC_NUMBER }
+        if (arabicNumber(i - 1) || arabicNumber(i + 1)) return true
+        val letter = (i - 1 downTo 0).firstOrNull { t[it] == D.R || t[it] == D.L } ?: return false
+        return v[letter].any { dir(it.c) == D.R && Character.getDirectionality(it.c.codePointAt(0)) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+    }
+
+    private val SIGNS = setOf("-", "+", "\u2212", "\u00B1")
 
     // --- search --------------------------------------------------------------------------
 

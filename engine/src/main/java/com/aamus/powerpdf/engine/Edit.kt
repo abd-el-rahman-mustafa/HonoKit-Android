@@ -245,7 +245,7 @@ internal fun PdfDoc.styledLines(index: Int): List<StyledLine> {
     // A line drawn run by run comes as several; joined back into one.
     for (joined in TextLogic.joinPieces(distinct.map { it.glyphs })) {
         val raw = Raw(joined.glyphs.toMutableList(), joined.members.all { distinct[it].horizontal })
-        val ordered = TextLogic.logicalOrder(raw.glyphs, pageRtl)
+        val ordered = TextLogic.logicalOrder(raw.glyphs, pageRtl, asTyped = true)
         val kept = TextLogic.unmirrorPairs(ordered)
         // A turned-back bracket is a new glyph: it keeps the style of the one it replaces.
         if (kept !== ordered) kept.forEachIndexed { k, g -> if (styles[g] == null) styles[ordered[k]]?.let { styles[g] = it } }

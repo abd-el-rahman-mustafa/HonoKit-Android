@@ -205,6 +205,30 @@ class TextLogicTest {
     }
 
     @Test
+    fun aRangeIsWrittenAgainAsItWasTyped() {
+        // «الصفحات 12-15 فقط» is shown with 15-12 between the words.
+        val pages = screenLine(true, r("الصفحات"), r(" "), l("15-12"), r(" "), r("فقط"))
+        assertEquals("الصفحات 12-15 فقط", TextLogic.logicalOrder(pages, true, asTyped = true).joinToString("") { it.c })
+        val thick = screenLine(true, r("سماكة"), r(" "), l("1±20"), r(" "), r("مم"))
+        assertEquals("سماكة 20±1 مم", TextLogic.logicalOrder(thick, true, asTyped = true).joinToString("") { it.c })
+        val indic = screenLine(true, r("من"), r(" "), l("١٥-١٢"), r(" "), r("فقط"))
+        assertEquals("من ١٢-١٥ فقط", TextLogic.logicalOrder(indic, true, asTyped = true).joinToString("") { it.c })
+        // Search and copying read it as shown.
+        assertEquals("الصفحات 15-12 فقط", TextLogic.logicalOrder(pages, true).joinToString("") { it.c })
+    }
+
+    @Test
+    fun numbersThatStandAsTypedStayWhole() {
+        for (whole in listOf("3:30", "1,250.50", "24/12/2026", "PDF 12-15", "INV-2026-000024")) {
+            val g = screenLine(true, r("رقم"), r(" "), l(whole), r(" "), r("هنا"))
+            assertEquals("رقم $whole هنا", TextLogic.logicalOrder(g, true, asTyped = true).joinToString("") { it.c })
+        }
+        // No letter before it: a European range reads from the left.
+        val first = screenLine(true, l("12-15"), r(" "), r("صفحة"))
+        assertEquals("12-15 صفحة", TextLogic.logicalOrder(first, true, asTyped = true).joinToString("") { it.c })
+    }
+
+    @Test
     fun arabicWordInEnglishLine() {
         val g = screenLine(false, l("Hello"), l(" "), r("مرحبا"), l(" "), l("world"), l(" "), l("2026"))
         assertEquals("Hello مرحبا world 2026", TextLogic.logicalOrder(g, false).joinToString("") { it.c })
