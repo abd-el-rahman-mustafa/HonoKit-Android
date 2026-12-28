@@ -254,7 +254,9 @@ private fun PdfDoc.adoptFreeText(o: PDFObject, t: FloatArray) {
     val r = numbers(o.get("Rect"), 4) ?: throw PdfException(PdfException.Code.Unsupported, "This text box cannot be changed.")
     val rd = numbers(o.get("RD"), 4) ?: floatArrayOf(0f, 0f, 0f, 0f)
     val da = o.get("DA").let { if (it.isString) it.asString() else "" }
-    val size = DA_SIZE.find(da)?.groupValues?.get(1)?.toFloatOrNull()?.takeIf { it > 0f } ?: 12f
+    // /DA and the frame's width count in the page's own units; ours are as shown.
+    val unit = Upright.pageUnit(t)
+    val size = DA_SIZE.find(da)?.groupValues?.get(1)?.toFloatOrNull()?.takeIf { it > 0f }?.let { it * unit } ?: 12f
     val textColour = DA_RGB.find(da)?.let { m -> Rgb(m.groupValues[1].toFloat(), m.groupValues[2].toFloat(), m.groupValues[3].toFloat()) }
         ?: DA_GREY.find(da)?.let { m -> m.groupValues[1].toFloat().let { g -> Rgb(g, g, g) } }
     // The frame: /BS /W, else /Border's width, else 1 (the default) — none for typewriter text.
@@ -262,8 +264,8 @@ private fun PdfDoc.adoptFreeText(o: PDFObject, t: FloatArray) {
     val border = o.get("Border")
     val intent = o.get("IT").let { if (it.isName) it.asName() else "" }
     val frame = when {
-        bs.isDictionary && bs.get("W").isNumber -> bs.get("W").asFloat()
-        border.isArray && border.size() >= 3 -> border.get(2).asFloat()
+        bs.isDictionary && bs.get("W").isNumber -> bs.get("W").asFloat() * unit
+        border.isArray && border.size() >= 3 -> border.get(2).asFloat() * unit
         intent == "FreeTextTypeWriter" -> 0f
         else -> 1f
     }

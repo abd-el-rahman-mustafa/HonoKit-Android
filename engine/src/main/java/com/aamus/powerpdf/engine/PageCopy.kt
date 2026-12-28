@@ -18,7 +18,7 @@ import com.artifex.mupdf.fitz.PDFObject
  */
 internal fun PDFDocument.makeIndirect(o: PDFObject): PDFObject = createObject().also { it.writeObject(o) }
 
-private fun PDFObject.keys(): List<PDFObject> = if (isDictionary) iterator().asSequence().toList() else emptyList()
+internal fun PDFObject.keys(): List<PDFObject> = if (isDictionary) iterator().asSequence().toList() else emptyList()
 
 private fun PDFObject.items(): List<PDFObject> = if (isArray) (0 until size()).map { get(it) } else emptyList()
 
@@ -718,6 +718,12 @@ private fun PDFDocument.registerFields(donor: PDFDocument, top: List<PDFObject>,
     if (!root.get("AcroForm").isDictionary) root.put("AcroForm", makeIndirect(newDictionary()))
     val form = root.get("AcroForm")
     val list = arrayAt(form, "Fields")
+    val theirs = donor.trailer.get("Root").get("AcroForm")
+    if (theirs.isDictionary) {
+        // The alignment is taken over by a form without fields only: it would move the text of ours.
+        if (list.size() == 0 && form.get("Q").isNull && !theirs.get("Q").isNull) form.put("Q", map.graftObject(theirs.get("Q")))
+        keepFieldDefaults(form, theirs, top) { map.graftObject(it) }
+    }
     val names = HashSet<String>()
     for (f in list.items()) f.get("T").let { if (it.isString) names.add(it.asString()) }
     for (field in top) {
@@ -734,10 +740,9 @@ private fun PDFDocument.registerFields(donor: PDFDocument, top: List<PDFObject>,
         }
         list.append(field)
     }
-    // The other form's defaults (fonts for its fields' text, alignment), where this one has none.
-    val theirs = donor.trailer.get("Root").get("AcroForm")
+    // The other form's defaults (fonts for its fields' text), where this one has none.
     if (!theirs.isDictionary) return
-    for (key in listOf("DA", "Q", "NeedAppearances", "SigFlags")) {
+    for (key in listOf("DA", "NeedAppearances", "SigFlags")) {
         if (form.get(key).isNull && !theirs.get(key).isNull) form.put(key, map.graftObject(theirs.get(key)))
     }
     val dr = theirs.get("DR")

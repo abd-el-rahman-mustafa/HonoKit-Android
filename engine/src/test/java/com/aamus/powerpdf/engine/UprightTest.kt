@@ -33,6 +33,14 @@ class UprightTest {
     }
 
     @Test
+    fun pageUnitIsWhatOneUnitShowsAs() {
+        for (t in listOf(plain, r90, r180, r270, r90moved)) assertEquals(1f, Upright.pageUnit(t), 0f)
+        assertEquals(2f, Upright.pageUnit(floatArrayOf(2f, 0f, 0f, -2f, 0f, 500f)), 0f)
+        assertEquals(2.5f, Upright.pageUnit(floatArrayOf(0f, 2.5f, 2.5f, 0f, 0f, 0f)), 1e-5f)
+        assertEquals(1f, Upright.pageUnit(FloatArray(6)), 0f)
+    }
+
+    @Test
     fun turnMatrixSnapsToQuarterTurns() {
         assertArrayEquals(floatArrayOf(0f, 1f, -1f, 0f, 0f, 0f), Upright.turnMatrix(90), 0f)
         assertArrayEquals(floatArrayOf(0f, 1f, -1f, 0f, 0f, 0f), Upright.turnMatrix(-270), 0f)

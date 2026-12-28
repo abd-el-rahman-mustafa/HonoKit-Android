@@ -343,6 +343,45 @@ class PagesFixTest {
         assertEquals(emptyList<String>(), bad)
     }
 
+    /** A page with one text field named [name], drawn with the font /F1, which is [font]. */
+    private fun oneField(name: String, font: String) = Fixtures.open(Fixtures.pdf(build = { pdf, page ->
+        fun dict(vararg entries: Pair<String, Any>) = pdf.newDictionary().also { d ->
+            for ((k, v) in entries) if (v is com.artifex.mupdf.fitz.PDFObject) d.put(k, v) else d.put(k, pdf.newName(v as String))
+        }
+        val helv = pdf.addObject(dict("Type" to "Font", "Subtype" to "Type1", "BaseFont" to font))
+        val field = dict("Type" to "Annot", "Subtype" to "Widget", "FT" to "Tx", "T" to pdf.newString(name), "DA" to pdf.newString("/F1 12 Tf 0 g"))
+        field.put("Rect", box(pdf, 20f, 20f, 200f, 44f))
+        val ref = pdf.addObject(field)
+        page.put("Annots", pdf.newArray().also { it.push(ref) })
+        val acro = dict("DR" to dict("Font" to dict("F1" to helv)))
+        acro.put("Fields", pdf.newArray().also { it.push(ref) })
+        pdf.trailer.get("Root").put("AcroForm", acro)
+    }))
+
+    /** The font each field's default appearance names in the form's resources. */
+    private fun fieldFonts(doc: PdfDoc): List<String> {
+        val form = doc.pdf.trailer.get("Root").get("AcroForm")
+        val fields = form.get("Fields")
+        return (0 until fields.size()).map { i ->
+            val key = fields.get(i).get("DA").asString().substringAfter('/').substringBefore(' ')
+            form.get("DR").get("Font").get(key).get("BaseFont").asName()
+        }
+    }
+
+    /** Fields from another file keep their font when this form has another one of that name (decisions §84). */
+    @Test
+    fun fieldsFromAnotherFormKeepTheirFont() {
+        val doc = oneField("a", "Helvetica")
+        val other = oneField("b", "Courier")
+        try {
+            doc.insertFrom(other, 1)
+            assertEquals(listOf("Helvetica", "Courier"), fieldFonts(doc))
+        } finally {
+            other.close()
+            doc.close()
+        }
+    }
+
     @Test
     fun aCropNeverReachesPastTheMediaBox() {
         var doc = Fixtures.open(Fixtures.pdf(build = { pdf, page -> page.put("CropBox", box(pdf, -50f, -60f, 560f, 570f)) }))

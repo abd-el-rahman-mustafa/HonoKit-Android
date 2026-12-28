@@ -3,6 +3,7 @@ package com.aamus.powerpdf.engine
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.round
+import kotlin.math.sqrt
 
 /**
  * Page geometry for markup on turned pages (desktop decisions §78, upright.ts), as plain maths over
@@ -39,6 +40,16 @@ object Upright {
             else -> 1f to 0f
         }
         return floatArrayOf(cos, sin, -sin, cos, 0f, 0f)
+    }
+
+    /**
+     * Points of the page as shown for one unit of its own space: 1, or the page's /UserUnit (large
+     * drawings). Rectangles go through the page's transform; a line width or text size written into
+     * the file as a number has to be divided by this (decisions §84).
+     */
+    fun pageUnit(t: FloatArray): Float {
+        val unit = sqrt(abs(t[0] * t[3] - t[1] * t[2]))
+        return if (unit.isFinite() && unit > 0f) tidy(unit) else 1f
     }
 
     fun isIdentity(m: FloatArray) = m[0] == 1f && m[1] == 0f && m[2] == 0f && m[3] == 1f && m[4] == 0f && m[5] == 0f

@@ -161,7 +161,7 @@ fun PdfDoc.addInk(pageIndex: Int, strokes: List<List<Pair<Float, Float>>>, colou
     return withPdfPage(pageIndex) { page ->
         val a = page.newAnnot(PDFAnnotation.TYPE_INK)
         a.color = colour.toArray()
-        a.borderWidth = width
+        a.borderWidth = width / Upright.pageUnit(page.shownTransform())
         // A single touch is a dot: a stroke needs two points to be drawn.
         a.inkList = list.map { s ->
             val pts = if (s.size == 1) listOf(s[0], s[0].first + 0.01f to s[0].second + 0.01f) else Smooth.stroke(s)
@@ -180,14 +180,14 @@ fun PdfDoc.addShape(pageIndex: Int, kind: MarkKind, x0: Float, y0: Float, x1: Fl
                 val a = page.newAnnot(if (kind == MarkKind.Rect) PDFAnnotation.TYPE_SQUARE else PDFAnnotation.TYPE_CIRCLE)
                 a.rect = Rect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1))
                 a.color = colour.toArray()
-                a.borderWidth = width
+                a.borderWidth = width / Upright.pageUnit(page.shownTransform())
                 a.finish(author)
             }
             MarkKind.Line, MarkKind.Arrow -> {
                 val a = page.newAnnot(PDFAnnotation.TYPE_LINE)
                 a.setLine(Point(x0, y0), Point(x1, y1))
                 a.color = colour.toArray()
-                a.borderWidth = width
+                a.borderWidth = width / Upright.pageUnit(page.shownTransform())
                 if (kind == MarkKind.Arrow) a.setLineEndingStyles(PDFAnnotation.LINE_ENDING_NONE, PDFAnnotation.LINE_ENDING_OPEN_ARROW)
                 a.finish(author)
             }
