@@ -476,7 +476,7 @@ fun PdfDoc.applyRedactions(fill: Rgb, label: String?, sanitize: Boolean): Redact
     // mark dictionary — the area it covered, and who marked it — in the saved file.
     if (markObjects.isNotEmpty()) removeThreads(markObjects)
     // What went may still be named by resources the page shared with others (inherited, shared).
-    unlinkRemoved(drawn)
+    unlinkRemoved(drawn, dropThumbnails())
     invalidate()
     // The boxes (and labels) are drawn onto the pages themselves, so they cannot be removed.
     val before = pages.associateWith { xobjectNames(pdf.findPage(it)) }

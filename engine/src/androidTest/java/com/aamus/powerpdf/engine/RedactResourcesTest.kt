@@ -191,4 +191,27 @@ class RedactResourcesTest {
         )
         assertTrue(samples in redacted(src))
     }
+
+    /** Two pages whose stored thumbnail is one picture; the second page's content is [second]. */
+    private fun withThumbnail(second: String) = build(
+        listOf(
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 400 400] >>",
+            "<< /Type /Page /Parent 2 0 R /Thumb 5 0 R /Contents 6 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /Thumb 5 0 R /Resources << /XObject << /Im0 5 0 R >> >> /Contents 7 0 R >>",
+            image, "<< /Length LEN >>", "<< /Length LEN >>"
+        ),
+        mapOf(5 to samples, 6 to "0 0 1 rg 100 100 200 200 re f", 7 to second)
+    )
+
+    /** The thumbnail pictures the page before the redaction; hidden information is not removed here. */
+    @Test
+    fun aStoredThumbnailDoesNotSurvive() {
+        val src = withThumbnail(nothing)
+        assertTrue(samples in Fixtures.allStreams(src))
+        assertFalse(samples in redacted(src))
+    }
+
+    @Test
+    fun aThumbnailAnotherPageDrawsStaysOnThatPage() = assertTrue(samples in redacted(withThumbnail(draw)))
 }

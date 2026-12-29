@@ -39,13 +39,32 @@ private fun refsIn(res: PDFObject, kind: String): Set<Int> {
     return out
 }
 
-/** Removes what the redaction took off the redacted pages from the dictionaries they shared. */
-internal fun PdfDoc.unlinkRemoved(before: Map<String, Map<Int, Set<Int>>>): Int =
-    RESOURCE_KINDS.sumOf { unlinkKind(it, before[it] ?: emptyMap()) }
+/**
+ * Takes the stored thumbnail (/Thumb) off every page: it pictures the page as it was before the
+ * redaction, and another page may name the same picture. Viewers draw their own. Returns the
+ * pictures' object numbers, for [unlinkRemoved]: resources may list one too.
+ */
+internal fun PdfDoc.dropThumbnails(): Set<Int> {
+    val out = HashSet<Int>()
+    for (p in 0 until pdf.countPages()) {
+        val page = pdf.findPage(p)
+        val thumb = page.get("Thumb")
+        if (thumb.isIndirect) out.add(thumb.asIndirect())
+        page.delete("Thumb")
+    }
+    return out
+}
 
-private fun PdfDoc.unlinkKind(kind: String, before: Map<Int, Set<Int>>): Int {
+/**
+ * Removes what the redaction took off the redacted pages, and the [thumbnails] it dropped, from
+ * the dictionaries that still name them.
+ */
+internal fun PdfDoc.unlinkRemoved(before: Map<String, Map<Int, Set<Int>>>, thumbnails: Set<Int>): Int =
+    RESOURCE_KINDS.sumOf { unlinkKind(it, before[it] ?: emptyMap(), if (it == "XObject") thumbnails else emptySet()) }
+
+private fun PdfDoc.unlinkKind(kind: String, before: Map<Int, Set<Int>>, also: Set<Int>): Int {
     val kept = before.keys.flatMap { refsIn(pdf.findPage(it).getInheritable("Resources"), kind) }.toSet()
-    val removed = before.values.flatten().filter { it !in kept }.toSet()
+    val removed = (before.values.flatten() + also).filter { it !in kept }.toSet()
     if (removed.isEmpty()) return 0
     var unlinked = 0
     for (group in xobjectGroups(kind).values) {
