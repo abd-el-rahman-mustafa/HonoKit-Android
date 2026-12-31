@@ -76,7 +76,7 @@ class RedactPatternsTest {
 
     @Test
     fun arabicIndicDigitsCountAsDigits() {
-        val text = RedactPatterns.westernDigits("الهوية ٧٨٤-١٩٩٠-١٢٣٤٥٦٧-١")
+        val text = TextLogic.westernDigits("الهوية ٧٨٤-١٩٩٠-١٢٣٤٥٦٧-١")
         assertEquals(listOf("784-1990-1234567-1"), found(text, RedactPattern.EmiratesId))
     }
 
@@ -106,5 +106,64 @@ class RedactPatternsTest {
         assertEquals(listOf("info@example.ae"), found("البريد info@example.ae للتواصل", RedactPattern.Email))
         // The domain still needs a dot and a top-level name made of letters.
         assertEquals(emptyList<String>(), found("user@localhost or a@b.1", RedactPattern.Email))
+    }
+
+    /** What the pattern finds in a line, folded as [RedactFind] folds it. */
+    private fun read(line: String, p: RedactPattern) = foldLineForRedact(line.map { it.toString() }).let { (text, _) -> RedactPatterns.matches(text, p).map { text.substring(it.first, it.last + 1) } }
+
+    private fun digits(s: String) = s.filter { it.isDigit() }
+
+    @Test
+    fun theCommonWaysToWriteAPhoneNumber() {
+        val yes = listOf(
+            "04/1234567", "050/1234567", "050/123 4567", "+971/50/1234567", "(04) 1234567", "04 - 1234567", "800 12345", "600 540000",
+            "Tel 01012345678", "Mobile: 010 1234 5678", "050 123 4567", "+44 20 7946 0958", "+971 (0) 50 123 4567", "Tel: (01) 01234567",
+            "هاتف 01012345678", "الهاتف: 0101-234-5678", "Tel. 1234567",
+        )
+        for (line in yes) assertEquals(line, listOf(digits(line)), read(line, RedactPattern.Phone).map(::digits))
+        // With its bracket, or the box would leave it standing alone.
+        assertEquals(listOf("(04) 1234567"), read("Tel (04) 1234567", RedactPattern.Phone))
+        for (line in listOf("2024/123456", "Invoice 01012345678", "12800 12345", "1.800 2024", "123-45-6789", "04/12/2024", "Hotel 01012345678", "Tel 123456")) {
+            assertEquals(line, emptyList<String>(), read(line, RedactPattern.Phone))
+        }
+    }
+
+    @Test
+    fun aDateWithTheYearFirstOrTheMonthByName() {
+        val yes = listOf(
+            "2026/10/05", "2026.10.5", "2026-10-05", "5/10/2026", "5 October 2026", "5th of Oct 2026", "October 5, 2026", "Sept. 12 2026", "05-Oct-2026",
+            "5 أكتوبر 2026", "05 اكتوبر 2026", "12 من شهر يناير 2026", "3 تشرين الثاني 2025", "أكتوبر 5، 2026", "5 آب عام 2026",
+        )
+        for (line in yes) assertEquals(line, listOf(line.lowercase()), read(line, RedactPattern.Date))
+        for (line in listOf("2026/13/05", "5 Octagon 2026", "October 2026", "May 2026", "version 3.2026", "3 شهور 2025", "كتاب 5 2026")) {
+            assertEquals(line, emptyList<String>(), read(line, RedactPattern.Date))
+        }
+    }
+
+    @Test
+    fun anyDashSlashDigitsAndUnseenMarksReadAsTyped() {
+        for (code in listOf(0x2010, 0x2011, 0x2013, 0x2014, 0x2212, 0xFF0D, 0xFE63)) {
+            val dash = code.toChar().toString()
+            fun line(s: String) = s.replace("~", dash)
+            assertEquals(listOf("4111-1111-1111-1111"), read(line("card 4111~1111~1111~1111"), RedactPattern.Card))
+            assertEquals(listOf("+971-50-123-4567"), read(line("+971~50~123~4567"), RedactPattern.Phone))
+            assertEquals(listOf("1990-04-12"), read(line("born 1990~04~12"), RedactPattern.Date))
+            assertEquals(listOf("784-1990-1234567-1"), read(line("784~1990~1234567~1"), RedactPattern.EmiratesId))
+        }
+        assertEquals(listOf("5/10/2026"), read("5\u204410\u22152026", RedactPattern.Date))
+        val wide = "4111-1111-1111-1111".map { if (it.isDigit()) (it - '0' + 0xFF10).toChar() else it }.joinToString("")
+        assertEquals(listOf("4111-1111-1111-1111"), read("Card $wide", RedactPattern.Card))
+        // A soft hyphen, a direction mark and a word joiner show nothing.
+        for (code in listOf(0xAD, 0x200E, 0x200F, 0x2060, 0x200B)) {
+            assertEquals(listOf("784-1990-1234567-1"), read("784-1990-12345${code.toChar()}67-1", RedactPattern.EmiratesId))
+        }
+    }
+
+    /** The phone reads \b and \d in any script; what stands against a number must not hide it there or here. */
+    @Test
+    fun aNumberAgainstAnArabicLetterIsFound() {
+        assertEquals(listOf("784-1990-1234567-1"), read("هوية784-1990-1234567-1", RedactPattern.EmiratesId))
+        assertEquals(listOf("5/10/2026"), read("في5/10/2026م", RedactPattern.Date))
+        assertEquals(listOf("050 123 4567"), read("ت050 123 4567ت", RedactPattern.Phone))
     }
 }

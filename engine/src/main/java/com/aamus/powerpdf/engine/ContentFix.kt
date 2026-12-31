@@ -30,10 +30,6 @@ object ContentFix {
         val ts = tokens(s)
         class Edit(val start: Int, val end: Int, val text: String)
         val edits = ArrayList<Edit>()
-        fun num(v: Float): String {
-            val r = Math.round(v * 100000.0) / 100000.0
-            return if (r == Math.floor(r) && kotlin.math.abs(r) < 1e15) r.toLong().toString() else r.toString()
-        }
         fun down() = "0 ${num(-state.value)} Td"
         for (k in ts.indices) {
             val t = ts[k]
@@ -64,6 +60,12 @@ object ContentFix {
         val out = StringBuilder(s)
         for (e in edits.sortedByDescending { it.start }) out.replace(e.start, e.end, e.text)
         return out.toString()
+    }
+
+    /** A number as a content stream writes it. */
+    internal fun num(v: Float): String {
+        val r = Math.round(v * 100000.0) / 100000.0
+        return if (r == Math.floor(r) && kotlin.math.abs(r) < 1e15) r.toLong().toString() else r.toString()
     }
 
     private fun delim(c: Char) = c.isWhitespace() || c in "()<>[]{}/%"
@@ -183,12 +185,28 @@ object ContentFix {
 }
 
 /**
- * Makes page [index]'s text moves explicit before a removal (see [ContentFix]); how many streams
+ * Makes page [index]'s text moves explicit before a removal (see [ContentFix]), after its text blocks
+ * that save and restore the state inside themselves (see [TextBlocks]); how many streams changed.
+ */
+internal fun PdfDoc.explicitLeading(index: Int): Int {
+    val blocks = TextBlocks.State()
+    val leading = ContentFix.Leading()
+    // Both follow their state through the streams in order, so one pass does for the two.
+    val changed = rewriteContents(index) { s ->
+        val flat = TextBlocks.flat(s, blocks)
+        ContentFix.explicitLeading(flat ?: s, leading) ?: flat
+    }
+    if (changed > 0) android.util.Log.i("PowerPDF", "explicit leading: page ${index + 1}, $changed streams")
+    return changed
+}
+
+/**
+ * Runs [fix] over each of page [index]'s content streams, in order (null: no change); how many
  * changed. A changed stream is written as a NEW stream object for this page only, and the page gets
  * its own /Contents (E6): a stream shared with other pages, or with a form, is never changed in
  * place, so those keep drawing exactly what they drew.
  */
-internal fun PdfDoc.explicitLeading(index: Int): Int {
+internal fun PdfDoc.rewriteContents(index: Int, fix: (String) -> String?): Int {
     val page = pdf.findPage(index)
     val contents = page.get("Contents")
     val items = when {
@@ -196,11 +214,10 @@ internal fun PdfDoc.explicitLeading(index: Int): Int {
         contents.isStream -> listOf(contents)
         else -> emptyList()
     }
-    val state = ContentFix.Leading()
     var changed = 0
     val out = ArrayList<PDFObject>()
     for (stream in items) {
-        val fixed = if (stream.isStream) ContentFix.explicitLeading(String(stream.readStream(), Charsets.ISO_8859_1), state) else null
+        val fixed = if (stream.isStream) fix(String(stream.readStream(), Charsets.ISO_8859_1)) else null
         if (fixed == null) {
             out.add(stream)
             continue
@@ -220,7 +237,6 @@ internal fun PdfDoc.explicitLeading(index: Int): Int {
             for (o in out) array.append(o)
             page.put("Contents", array)
         } else page.put("Contents", out[0])
-        android.util.Log.i("PowerPDF", "explicit leading: page ${index + 1}, $changed streams")
     }
     return changed
 }

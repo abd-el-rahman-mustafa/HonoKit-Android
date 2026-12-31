@@ -1044,8 +1044,10 @@ private fun DrawScope.drawHits(vm: ViewerModel, viewport: ViewportState, layout:
     val visible = layout.visiblePages(top, top + size.height)
     vm.hits.forEachIndexed { i, h ->
         if (h.page !in visible) return@forEachIndexed
-        val r = layout.viewRect(viewport, h.page, h.box.x0, h.box.y0, h.box.x1, h.box.y1)
-        drawRoundRect(if (i == vm.hitIndex) current else hit, topLeft = r.topLeft, size = r.size, cornerRadius = CornerRadius(3f, 3f))
+        for (b in h.boxes) {
+            val r = layout.viewRect(viewport, h.page, b.x0, b.y0, b.x1, b.y1)
+            drawRoundRect(if (i == vm.hitIndex) current else hit, topLeft = r.topLeft, size = r.size, cornerRadius = CornerRadius(3f, 3f))
+        }
     }
 }
 

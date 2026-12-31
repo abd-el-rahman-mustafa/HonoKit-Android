@@ -101,11 +101,11 @@ class TextLogicTest {
     }
 
     @Test
-    fun searchReturnsOneBoxPerMatch() {
+    fun searchReturnsOneMatchForEachPlace() {
         val lines = listOf(ltrLine("the cat and the hat", 100f), ltrLine("THE end", 120f))
         val hits = TextLogic.searchLines(lines, "the")
         assertEquals(3, hits.size)
-        assertEquals(50f, hits[0].x0, 0.01f)
+        assertEquals(50f, hits[0].single().x0, 0.01f)
     }
 
     @Test

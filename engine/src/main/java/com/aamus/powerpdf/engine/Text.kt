@@ -562,11 +562,14 @@ object TextLogic {
 
     /**
      * Folds a character for comparison. Deliberately mild: it removes what readers do not type
-     * (tatweel, vowel marks, zero-width characters) and unifies the alef and yeh families.
+     * (tatweel, vowel marks, marks that show nothing) and unifies the alef and yeh families.
      */
     fun foldChar(c: String): String {
         if (c.length == 1) {
             val ch = c[0]
+            if (ch.code in 0x21..0x7E) return c.lowercase()
+            // A soft hyphen says only where a word may break; direction marks and joiners show nothing.
+            if (unseen(ch)) return ""
             if (ch == 'ـ' || ch in 'ً'..'ٟ' || ch == 'ٰ' ||
                 ch == '​' || ch == '‌' || ch == '‍' || ch == '﻿'
             ) return ""
@@ -579,10 +582,46 @@ object TextLogic {
             if (ch == 'ς') return "σ"
             if (ch == ' ') return " "
         }
-        return java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFKC).lowercase()
+        // A presentation form folds as the letters it stands for: the lam-alef-hamza glyph is lam and
+        // a bare alef too, or a file that stores its Arabic in these forms hides the word.
+        val n = java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFKC)
+        return if (n != c) foldChars(n) else n.lowercase()
     }
 
-    fun foldString(s: String): String {
+    /** Soft hyphen, zero-width characters and direction marks. */
+    internal fun unseen(ch: Char): Boolean = when (ch.code) {
+        0xAD, 0x061C, in 0x200B..0x200F, in 0x202A..0x202E, in 0x2060..0x2064, in 0x2066..0x2069, 0xFEFF -> true
+        else -> false
+    }
+
+    /** Arabic-Indic, Persian and full-width digits as Western ones, character for character. */
+    fun westernDigits(s: String): String = buildString(s.length) {
+        for (ch in s) append(
+            when (ch.code) {
+                in 0x0660..0x0669 -> '0' + (ch.code - 0x0660)
+                in 0x06F0..0x06F9 -> '0' + (ch.code - 0x06F0)
+                in 0xFF10..0xFF19 -> '0' + (ch.code - 0xFF10)
+                else -> ch
+            },
+        )
+    }
+
+    /** Every dash and slash a typesetter uses as the one on the keyboard, character for character: nobody types the others. */
+    fun typedMarks(s: String): String = buildString(s.length) {
+        for (ch in s) append(
+            when (ch.code) {
+                in 0x2010..0x2015, 0x2043, 0x2212, 0xFE58, 0xFE63, 0xFF0D -> '-'
+                0x2044, 0x2215, 0xFF0F -> '/'
+                else -> ch
+            },
+        )
+    }
+
+    /** Each character as [foldChar], and digits, dashes and slashes of any kind alike: a number is found however it is typed. */
+    fun foldString(s: String): String = typedMarks(westernDigits(foldChars(s)))
+
+    /** Each character as [foldChar]. */
+    internal fun foldChars(s: String): String {
         val out = StringBuilder()
         var i = 0
         while (i < s.length) {
@@ -593,42 +632,19 @@ object TextLogic {
         return out.toString()
     }
 
-    /** Finds a phrase in one page's lines. One box per match. */
-    fun searchLines(lines: List<TextLine>, needle: String, limit: Int = 500): List<Box> {
+    /**
+     * Finds a phrase in one page's lines. A match has one box for each line it touches: it may run
+     * on from the end of one line onto the next line of the same text.
+     */
+    fun searchLines(lines: List<TextLine>, needle: String, limit: Int = 500): List<List<Box>> {
         // Runs of white space read as one space, in the query and on the page.
-        val query = foldString(needle).replace(Regex("\\s+"), " ").trim()
+        val query = TextRuns.foldQuery(needle)
         if (query.isEmpty()) return emptyList()
-        val hits = ArrayList<Box>()
-        for (line in lines) {
-            val folded = StringBuilder()
-            val owner = ArrayList<Int>()
-            line.glyphs.forEachIndexed { gi, g ->
-                val f = foldChar(g.c)
-                for (k in f.indices) {
-                    val space = f[k].isWhitespace()
-                    if (space && folded.endsWith(' ')) continue
-                    folded.append(if (space) ' ' else f[k])
-                    owner.add(gi)
-                }
-            }
-            var from = 0
-            while (true) {
-                val at = folded.indexOf(query, from)
-                if (at < 0) break
-                val first = owner[at]
-                val last = owner[at + query.length - 1]
-                var x0 = Float.MAX_VALUE
-                var y0 = Float.MAX_VALUE
-                var x1 = -Float.MAX_VALUE
-                var y1 = -Float.MAX_VALUE
-                for (gi in minOf(first, last)..maxOf(first, last)) {
-                    val g = line.glyphs[gi]
-                    x0 = minOf(x0, g.x0); y0 = minOf(y0, g.y0)
-                    x1 = maxOf(x1, g.x1); y1 = maxOf(y1, g.y1)
-                }
-                hits.add(Box(x0, y0, x1, y1))
+        val hits = ArrayList<List<Box>>()
+        for (run in TextRuns.of(lines)) {
+            for (m in TextRuns.match(run) { TextRuns.find(it, query) }) {
+                m.boxes.takeIf { it.isNotEmpty() }?.let { hits.add(it) }
                 if (hits.size >= limit) return hits
-                from = at + maxOf(1, query.length)
             }
         }
         return hits

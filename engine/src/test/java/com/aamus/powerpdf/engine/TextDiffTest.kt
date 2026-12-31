@@ -131,4 +131,12 @@ class TextDiffTest {
         assertEquals(1, c.single().oldPage)
         assertEquals(1, c.single().newPage)
     }
+
+    /** Find takes any dash for the one on the keyboard; a comparison still shows that it was changed. */
+    @Test
+    fun aDashOfAnotherKindIsStillAChange() {
+        val dash = 0x2013.toChar()
+        assertEquals(1, TextDiff.changes(words("pages 10-12 only"), words("pages 10${dash}12 only"))!!.size)
+        assertEquals(emptyList<Change>(), TextDiff.changes(words("year 2026"), words("year ٢٠٢٦")))
+    }
 }

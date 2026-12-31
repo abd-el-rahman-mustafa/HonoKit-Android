@@ -156,7 +156,7 @@ fun rememberRedactTool(session: DocumentSession, viewport: ViewportState, vm: Vi
                 val patterns = c.value.substringAfter('|', "").split(',').mapNotNull { n -> RedactPattern.entries.firstOrNull { it.name.equals(n.trim(), true) } }.toSet()
                 val hits = session.engine { it.findToRedact(words, patterns, wholeWords = false) }
                 android.util.Log.i("PowerPDF", "redact find: ${hits.size} hits: ${hits.take(8).map { it.text }}")
-                mark(hits.map { it.page to it.box })
+                mark(hits.flatMap { h -> h.boxes.map { h.page to it } })
             }
             "redactapply" -> apply(0xFF000000.toInt(), c.value, sanitize = true)
         }
@@ -288,8 +288,8 @@ fun rememberRedactTool(session: DocumentSession, viewport: ViewportState, vm: Vi
 
     if (findOpen) RedactFindSheet(session, onDismiss = { findOpen = false }) { hits ->
         findOpen = false
-        mark(hits.map { it.page to it.box })
-        hits.firstOrNull()?.let { h -> viewport.reveal(h.page, h.box.x0, h.box.y0, h.box.x1, h.box.y1) }
+        mark(hits.flatMap { h -> h.boxes.map { h.page to it } })
+        hits.firstOrNull()?.let { h -> h.boxes[0].let { viewport.reveal(h.page, it.x0, it.y0, it.x1, it.y1) } }
     }
     if (applyOpen) RedactApplyDialog(marks.size, signed, onDismiss = { applyOpen = false }) { fill, label, sanitize ->
         applyOpen = false

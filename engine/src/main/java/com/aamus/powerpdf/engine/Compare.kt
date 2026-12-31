@@ -183,8 +183,8 @@ object TextDiff {
         return out.asReversed()
     }
 
-    /** Folding for comparing: case, Arabic letter forms and marks, Arabic-Indic digits. */
-    fun fold(word: String): String = RedactPatterns.westernDigits(TextLogic.foldString(word)).lowercase()
+    /** Folding for comparing: case, Arabic letter forms and marks, Arabic-Indic digits. A dash of another kind counts as a change. */
+    fun fold(word: String): String = TextLogic.westernDigits(TextLogic.foldChars(word)).lowercase()
 
     /** Groups the differences into changes, each with up to [context] words either side; null if too different. */
     fun changes(a: List<DocWord>, b: List<DocWord>, context: Int = 5): List<Change>? {

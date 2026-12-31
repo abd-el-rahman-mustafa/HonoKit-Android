@@ -15,8 +15,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
-/** A search hit: a box on a page. */
-data class Hit(val page: Int, val box: Box)
+/** A search hit on a page: a box for each line it touches. */
+data class Hit(val page: Int, val boxes: List<Box>) {
+    /** Where it starts. */
+    val box: Box get() = boxes[0]
+}
 
 /** A text selection on one page (selections do not cross pages on phones). */
 data class TextSelection(val page: Int, val sel: TextLogic.Selection, val start: Pair<Int, Int>, val end: Pair<Int, Int>)
@@ -63,12 +66,12 @@ class ViewerModel(val session: DocumentSession, private val scope: CoroutineScop
             var anyText = false
             var announced = false
             for (p in 0 until count) {
-                val boxes = session.engine { doc ->
+                val matches = session.engine { doc ->
                     val lines = doc.lines(p)
                     if (!anyText && lines.any { l -> l.glyphs.any { !it.c.isBlank() } }) anyText = true
                     TextLogic.searchLines(lines, text)
                 }
-                boxes.forEach { found.add(Hit(p, it)) }
+                matches.forEach { found.add(Hit(p, it)) }
                 hits = found.toList()
                 if (!announced && found.isNotEmpty()) {
                     // Go to the first hit at or after the page being read.
