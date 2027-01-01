@@ -617,6 +617,7 @@
     <string name="pattern_iban">IBAN</string>
     <string name="pattern_card">Card number</string>
     <string name="pattern_date">Date</string>
+    <string name="pattern_ip">IP address</string>
     <string name="redact_none_found">Nothing found.</string>
     <string name="redact_remove_mark">Remove mark</string>
     <string name="redact_hint_text">Drag across text to mark it</string>

@@ -4,7 +4,7 @@ package com.aamus.powerpdf.engine
  * What "Find words and patterns" of Redact looks for and where it finds it. No MuPDF, so it is
  * tested on the JVM (desktop redact.ts, decisions §157).
  */
-enum class RedactPattern { Email, Phone, EmiratesId, Iban, Card, Date }
+enum class RedactPattern { Email, Phone, EmiratesId, Iban, Card, Date, Ip }
 
 /** One match: a box for each line it touches, and a few words around it for the results list. */
 data class RedactHit(val page: Int, val boxes: List<Box>, val text: String, val context: String)
@@ -50,7 +50,20 @@ object RedactPatterns {
                 """$DAY(?:st|nd|rd|th)?[\s-]?(?:of |من |شهر |من شهر )?$MONTH[.,،]?[\s-]?(?:عام |سنة )?[0-9]{4}|""" +
                 """(?<!\p{L})$MONTH\.? $DAY(?:st|nd|rd|th)?[,،]? [0-9]{4})$END""",
         ),
+        // A whole run of the characters an address is written with; ipRanges finds the addresses in it.
+        RedactPattern.Ip to Regex("""[a-z0-9.:]+"""),
     )
+
+    private const val OCTET = "(?:25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])"
+    private const val IPV4 = """$OCTET(?:\.$OCTET){3}"""
+
+    /** Not inside a longer token (v1.2.3.4) or a longer run of numbers (1.2.3.4.5). */
+    private val IPV4_ALONE = Regex("""(?<![a-z0-9]|[0-9]\.)$IPV4(?![a-z0-9]|\.[0-9])""")
+    private val IPV4_TAIL = Regex(""":$IPV4$""")
+
+    /** Words before the address and against it: "ipv6:2001:db8::1". One of hex digits alone could be a group. */
+    private val IP_LABEL = Regex("""^(?:[a-f0-9.]*[g-z][a-z0-9.]*:(?!:))+""")
+    private val HEX_GROUP = Regex("""[0-9a-f]{1,4}""")
 
     /**
      * After a word such as "Tel" any run of digits is a phone number, however it is grouped; without
@@ -105,8 +118,30 @@ object RedactPatterns {
         return rest == 1
     }
 
+    /** An IPv6 address: eight groups, or fewer with one "::"; the last two may be written as an IPv4 address. */
+    private fun isIpv6(text: String): Boolean {
+        // "::" alone is no one's address.
+        if (text == "::") return false
+        val parts = text.replace(IPV4_TAIL, ":0:0").split("::")
+        val groups = parts.flatMap { if (it.isEmpty()) emptyList() else it.split(":") }
+        return groups.all(HEX_GROUP::matches) && if (parts.size == 1) groups.size == 8 else parts.size == 2 && groups.size < 8
+    }
+
+    /** The IP addresses in a run of letters, digits, dots and colons. A port after one stays out. */
+    private fun ipRanges(run: String): List<IntRange> {
+        val start = IP_LABEL.find(run)?.value?.length ?: 0
+        // A full stop or a colon after the address is punctuation.
+        var text = run.substring(start).trimEnd('.')
+        if (text.endsWith(":") && !text.endsWith("::")) text = text.dropLast(1)
+        if (isIpv6(text)) return listOf(start until start + text.length)
+        return IPV4_ALONE.findAll(run).map { it.range }.toList()
+    }
+
     /** Where each pattern matches in [text] (already folded): start and end (exclusive). */
     fun matches(text: String, pattern: RedactPattern): List<IntRange> {
+        if (pattern == RedactPattern.Ip) {
+            return PATTERNS.getValue(pattern).findAll(text).flatMap { m -> ipRanges(m.value).map { m.range.first + it.first..m.range.first + it.last } }.toList()
+        }
         val found = PATTERNS.getValue(pattern).findAll(text).mapNotNull { m ->
             val v = m.value
             when {

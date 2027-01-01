@@ -654,6 +654,7 @@
     <string name="pattern_iban">آيبان</string>
     <string name="pattern_card">رقم البطاقة</string>
     <string name="pattern_date">التاريخ</string>
+    <string name="pattern_ip">عنوان IP</string>
     <string name="redact_none_found">لم يُعثر على شيء.</string>
     <string name="redact_remove_mark">إزالة العلامة</string>
     <string name="redact_hint_text">اسحب فوق النص لتعليمه</string>

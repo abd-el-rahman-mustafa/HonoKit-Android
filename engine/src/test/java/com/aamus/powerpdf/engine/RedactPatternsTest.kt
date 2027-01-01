@@ -159,6 +159,26 @@ class RedactPatternsTest {
         }
     }
 
+    @Test
+    fun ipAddressesOfBothKindsAreFoundWhole() {
+        val yes = mapOf(
+            "Host 192.168.0.1, backup 8.8.8.8." to listOf("192.168.0.1", "8.8.8.8"),
+            "http://10.0.0.5:8080/x and 10.1.0.0/16" to listOf("10.0.0.5", "10.1.0.0"),
+            "camera 192.168.001.010 log_10.0.0.7_old" to listOf("192.168.001.010", "10.0.0.7"),
+            "from 2001:db8::1: failed, then ::1." to listOf("2001:db8::1", "::1"),
+            "full 2001:0DB8:85A3:0000:0000:8A2E:0370:7334" to listOf("2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
+            "IPv6:fe80::1ff:fe23:4567:890a or [fd00::5]:443" to listOf("fe80::1ff:fe23:4567:890a", "fd00::5"),
+            "mapped ::ffff:192.0.2.1 and 1:2:3:4:5:6:192.0.2.1" to listOf("::ffff:192.0.2.1", "1:2:3:4:5:6:192.0.2.1"),
+            "عنوان الخادم192.168.10.25 أو ١٧٢.١٦.٠.٩" to listOf("192.168.10.25", "172.16.0.9"),
+        )
+        for ((line, expected) in yes) assertEquals(line, expected, read(line, RedactPattern.Ip))
+        val no = listOf(
+            "256.0.0.1 or 192.168.0 or 192.168.0.1.5", "v1.2.3.4 on 01.10.2026 at 10:20:30", "MAC 00:1a:2b:3c:4d:5e", "std::vector and ::",
+            "12345::1 2001:db8::g1 2001:db8::1::2", "2001:db8:12g4:5678::9 1:2:3:4:5:6:7:8:9",
+        )
+        for (line in no) assertEquals(line, emptyList<String>(), read(line, RedactPattern.Ip))
+    }
+
     /** The phone reads \b and \d in any script; what stands against a number must not hide it there or here. */
     @Test
     fun aNumberAgainstAnArabicLetterIsFound() {

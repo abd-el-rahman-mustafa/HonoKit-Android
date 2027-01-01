@@ -319,6 +319,7 @@ private fun RedactFindSheet(session: DocumentSession, onDismiss: () -> Unit, onM
         RedactPattern.Iban to R.string.pattern_iban,
         RedactPattern.Card to R.string.pattern_card,
         RedactPattern.Date to R.string.pattern_date,
+        RedactPattern.Ip to R.string.pattern_ip,
     )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.surface) {
         SheetTitle(stringResource(R.string.redact_find))
